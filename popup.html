@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatGPT Image Automator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ── Reset & Base ────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --bg2: #111118;
+      --bg3: #18181f;
+      --border: #2a2a35;
+      --border-bright: #3d3d50;
+      --accent: #7c3aed;
+      --accent2: #a855f7;
+      --accent-glow: rgba(124, 58, 237, 0.35);
+      --green: #10b981;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+      --blue: #3b82f6;
+      --text: #e8e8f0;
+      --text-dim: #8888a0;
+      --text-dimmer: #55556a;
+      --mono: 'Space Mono', monospace;
+      --sans: 'Syne', sans-serif;
+      --radius: 8px;
+    }
+
+    html, body {
+      width: 420px;
+      min-height: 560px;
+      max-height: 700px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      overflow-x: hidden;
+    }
+
+    /* ── Header ──────────────────────────────────────────── */
+    .header {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, var(--bg2) 0%, #14101f 100%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+    .header::before {
+      content: '';
+      position: absolute;
+      top: -20px; right: -20px;
+      width: 80px; height: 80px;
+      background: radial-gradient(circle, var(--accent-glow), transparent 70%);
+      pointer-events: none;
+    }
+    .logo {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+    .header-text h1 {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      line-height: 1;
+    }
+    .header-text p {
+      font-size: 10px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+      margin-top: 2px;
+      letter-spacing: 0.5px;
+    }
+    .header-status {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--text-dim);
+    }
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--text-dimmer);
+    }
+    .status-dot.running { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 1.5s infinite; }
+    .status-dot.paused  { background: var(--yellow); }
+    .status-dot.done    { background: var(--blue); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── Tab Nav ─────────────────────────────────────────── */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg2);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 4px;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      color: var(--accent2);
+      border-bottom-color: var(--accent2);
+    }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+
+    /* ── Tab Content ──────────────────────────────────────── */
+    .tab-panel { display: none; padding: 14px; }
+    .tab-panel.active { display: block; }
+
+    /* ── Form Controls ────────────────────────────────────── */
+    label {
+      display: block;
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--text-dim);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 100px; }
+    select { cursor: pointer; }
+    select option { background: var(--bg3); }
+
+    .form-row { margin-bottom: 12px; }
+    .form-hint {
+      font-size: 10px;
+      color: var(--text-dimmer);
+      margin-top: 4px;
+      font-family: var(--mono);
+    }
+
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* ── Prompt counter ───────────────────────────────────── */
+    .prompt-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .prompt-count {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent2);
+    }
+    .load-file-btn {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--accent2);
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .load-file-btn:hover { border-color: var(--accent); background: var(--accent-glow); }
+
+    /* ── Buttons ──────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: var(--radius);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      letter-spacing: 0.3px;
+    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: white;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+    .btn-primary:hover:not(:disabled) { box-shadow: 0 0 28px var(--accent-glow); transform: translateY(-1px); }
+    .btn-ghost {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--border-bright); color: var(--text); }
+    .btn-danger { background: rgba(239,68,68,0.15); border: 1px solid var(--red); color: var(--red); }
+    .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.25); }
+    .btn-yellow { background: rgba(245,158,11,0.15); border: 1px solid var(--yellow); color: var(--yellow); }
+    .btn-sm { padding: 5px 10px; font-size: 10px; }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .action-row .btn-primary { flex: 1; justify-content: center; }
+
+    /* ── Progress ─────────────────────────────────────────── */
+    .progress-section { margin-bottom: 14px; }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+    .progress-label { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+    .progress-pct { font-family: var(--mono); font-size: 12px; color: var(--accent2); font-weight: 700; }
+    .progress-bar-bg {
+      height: 6px;
+      background: var(--bg3);
+      border-radius: 3px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 3px;
+      transition: width 0.5s ease;
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+
+    /* ── Stats Grid ───────────────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px;
+      text-align: center;
+    }
+    .stat-card .val {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .stat-card .lbl {
+      font-size: 9px;
+      color: var(--text-dim);
+      margin-top: 3px;
+      font-family: var(--mono);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .stat-card.success .val { color: var(--green); }
+    .stat-card.failed .val { color: var(--red); }
+    .stat-card.skipped .val { color: var(--yellow); }
+    .stat-card.total .val { color: var(--accent2); }
+    .stat-card.retried .val { color: var(--blue); }
+    .stat-card.multi .val { color: #f97316; }
+
+    /* ── Job Queue List ───────────────────────────────────── */
+    .queue-list {
+      max-height: 280px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .queue-list::-webkit-scrollbar { width: 4px; }
+    .queue-list::-webkit-scrollbar-track { background: var(--bg); }
+    .queue-list::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+    .job-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s;
+    }
+    .job-item:last-child { border-bottom: none; }
+    .job-item.current { background: rgba(124,58,237,0.08); }
+    .job-item:hover { background: var(--bg3); }
+
+    .job-num {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dimmer);
+      width: 24px;
+      flex-shrink: 0;
+      text-align: right;
+    }
+    .job-icon { font-size: 12px; flex-shrink: 0; }
+    .job-prompt {
+      flex: 1;
+      font-size: 11px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .job-item.current .job-prompt { color: var(--accent2); }
+    .job-badge {
+      font-family: var(--mono);
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .badge-pending  { background: rgba(136,136,160,0.15); color: var(--text-dim); }
+    .badge-running  { background: rgba(124,58,237,0.2); color: var(--accent2); animation: pulse 1.5s infinite; }
+    .badge-success  { background: rgba(16,185,129,0.15); color: var(--green); }
+    .badge-failed   { background: rgba(239,68,68,0.15); color: var(--red); }
+    .badge-skipped  { background: rgba(245,158,11,0.15); color: var(--yellow); }
+    .job-retry { font-family: var(--mono); font-size: 9px; color: var(--blue); }
+
+    /* ── Current job panel ────────────────────────────────── */
+    .current-job-panel {
+      background: var(--bg3);
+      border: 1px solid var(--border-bright);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .current-job-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--accent2);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+    .current-job-text {
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    /* ── Log ──────────────────────────────────────────────── */
+    .log-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.7;
+    }
+    .log-box::-webkit-scrollbar { width: 4px; }
+    .log-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .log-entry { display: flex; gap: 8px; }
+    .log-time { color: var(--text-dimmer); flex-shrink: 0; }
+    .log-msg { color: var(--text-dim); }
+    .log-entry.info  .log-msg { color: var(--text-dim); }
+    .log-entry.error .log-msg { color: var(--red); }
+    .log-entry.warn  .log-msg { color: var(--yellow); }
+
+    /* ── Empty state ──────────────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 30px 20px;
+      color: var(--text-dimmer);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .empty-state .icon { font-size: 32px; margin-bottom: 10px; }
+
+    /* ── Notification ─────────────────────────────────────── */
+    .notif {
+      position: fixed;
+      bottom: 12px; right: 12px;
+      background: var(--bg3);
+      border: 1px solid var(--border-bright);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.3s;
+      max-width: 200px;
+    }
+    .notif.show { opacity: 1; transform: translateY(0); }
+    .notif.success { border-color: var(--green); color: var(--green); }
+    .notif.error { border-color: var(--red); color: var(--red); }
+
+    #file-input { display: none; }
+
+    /* ── Control row ─────────────────────────────────────── */
+    .control-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">🎨</div>
+    <div class="header-text">
+      <h1>Image Automator</h1>
+      <p>ChatGPT × YouTube Production</p>
+    </div>
+    <div class="header-status">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">IDLE</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="setup">⚙ Setup</button>
+    <button class="tab-btn" data-tab="monitor">📊 Monitor</button>
+    <button class="tab-btn" data-tab="config">🔧 Config</button>
+    <button class="tab-btn" data-tab="log">📋 Log</button>
+  </div>
+
+  <!-- ── SETUP TAB ──────────────────────────────────────── -->
+  <div class="tab-panel active" id="tab-setup">
+    <div class="form-row">
+      <div class="prompt-meta">
+        <label style="margin:0">Prompts</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="prompt-count" id="prompt-count">0 prompts</span>
+          <button class="load-file-btn" id="load-file-btn">📁 Load .txt</button>
+        </div>
+      </div>
+      <textarea id="prompts-input" placeholder="Enter one prompt per line...
+&#10;Example:
+&#10;A serene mountain landscape at sunset
+&#10;Futuristic city at night, neon lights
+&#10;Deep ocean with bioluminescent creatures"></textarea>
+      <div class="form-hint">One prompt per line · Max recommended: 50 prompts</div>
+    </div>
+
+    <div class="form-row">
+      <label>Download Folder Name</label>
+      <input type="text" id="download-folder" value="ChatGPT_Images" placeholder="ChatGPT_Images" />
+      <div class="form-hint">Saved inside your browser's default Downloads folder</div>
+    </div>
+
+    <div class="action-row">
+      <button class="btn btn-primary" id="btn-start">
+        <span>▶</span> Start Generation
+      </button>
+    </div>
+  </div>
+
+  <!-- ── MONITOR TAB ────────────────────────────────────── -->
+  <div class="tab-panel" id="tab-monitor">
+    <!-- Progress -->
+    <div class="progress-section">
+      <div class="progress-header">
+        <span class="progress-label">Overall Progress</span>
+        <span class="progress-pct" id="progress-pct">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progress-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-card total"><div class="val" id="stat-total">0</div><div class="lbl">Total</div></div>
+      <div class="stat-card success"><div class="val" id="stat-success">0</div><div class="lbl">Success</div></div>
+      <div class="stat-card failed"><div class="val" id="stat-failed">0</div><div class="lbl">Failed</div></div>
+      <div class="stat-card skipped"><div class="val" id="stat-skipped">0</div><div class="lbl">Skipped</div></div>
+      <div class="stat-card multi"><div class="val" id="stat-multi">0</div><div class="lbl">Multi-img</div></div>
+      <div class="stat-card retried"><div class="val" id="stat-retried">0</div><div class="lbl">Retried</div></div>
+    </div>
+
+    <!-- Current job -->
+    <div class="current-job-panel" id="current-job-panel" style="display:none">
+      <div class="current-job-label">⚡ Currently Processing</div>
+      <div class="current-job-text" id="current-job-text">—</div>
+    </div>
+
+    <!-- Control buttons -->
+    <div class="control-row">
+      <button class="btn btn-yellow btn-sm" id="btn-pause" disabled>⏸ Pause</button>
+      <button class="btn btn-ghost btn-sm" id="btn-resume" disabled>▶ Resume</button>
+      <button class="btn btn-danger btn-sm" id="btn-stop" disabled>⏹ Stop</button>
+    </div>
+
+    <!-- Queue -->
+    <div style="margin-top:12px">
+      <label>Job Queue</label>
+      <div class="queue-list" id="queue-list">
+        <div class="empty-state">
+          <div class="icon">🎞</div>
+          No jobs queued yet.<br>Go to Setup to load prompts.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CONFIG TAB ─────────────────────────────────────── -->
+  <div class="tab-panel" id="tab-config">
+    <div class="form-row">
+      <label>Prompt Timeout (seconds)</label>
+      <input type="number" id="cfg-timeout" value="120" min="30" max="300" />
+      <div class="form-hint">How long to wait for each image before retrying</div>
+    </div>
+
+    <div class="form-row">
+      <label>Multi-Image Strategy</label>
+      <select id="cfg-multi-strategy">
+        <option value="first">Download first image only</option>
+        <option value="all">Download all images</option>
+        <option value="regenerate">Re-generate with 1-image suffix</option>
+      </select>
+      <div class="form-hint">What to do when ChatGPT generates multiple images</div>
+    </div>
+
+    <div class="form-row">
+      <label>Retry Suffix Enhancement</label>
+      <select id="cfg-retry-suffix">
+        <option value="true">Yes — add quality suffix on retry 1</option>
+        <option value="false">No — use same prompt for retries</option>
+      </select>
+      <div class="form-hint">On first retry: appends "high quality, detailed illustration"</div>
+    </div>
+
+    <div class="form-row">
+      <label>Max Retries per Prompt</label>
+      <input type="number" id="cfg-max-retries" value="3" min="1" max="5" />
+    </div>
+
+    <button class="btn btn-primary" id="btn-save-config" style="width:100%;justify-content:center;margin-top:6px">
+      💾 Save Config
+    </button>
+  </div>
+
+  <!-- ── LOG TAB ────────────────────────────────────────── -->
+  <div class="tab-panel" id="tab-log">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <label style="margin:0">Activity Log</label>
+      <button class="btn btn-ghost btn-sm" id="btn-clear-log">🗑 Clear</button>
+    </div>
+    <div class="log-box" id="log-box">
+      <div class="log-entry info">
+        <span class="log-time">--:--:--</span>
+        <span class="log-msg">Extension loaded. Ready to start.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification -->
+  <div class="notif" id="notif"></div>
+
+  <!-- Hidden file input -->
+  <input type="file" id="file-input" accept=".txt" />
+
+  <script src="popup.js"></script>
+</body>
+</html>

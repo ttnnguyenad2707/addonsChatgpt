@@ -1,0 +1,33 @@
+{
+    "manifest_version": 3,
+    "name": "ChatGPT Image Automator",
+    "version": "1.0.0",
+    "description": "Auto-generate and download images from ChatGPT in bulk for YouTube video production",
+    "permissions": [
+      "downloads",
+      "storage",
+      "tabs",
+      "scripting",
+      "alarms"
+    ],
+    "host_permissions": [
+      "https://chatgpt.com/*",
+      "https://chat.openai.com/*"
+    ],
+    "background": {
+      "service_worker": "background.js",
+      "type": "module"
+    },
+    "content_scripts": [
+      {
+        "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
+        "js": ["content.js"],
+        "run_at": "document_idle"
+      }
+    ],
+    "action": {
+      "default_popup": "popup.html"
+      
+    }
+    
+  }
